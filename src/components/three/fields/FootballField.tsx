@@ -7,8 +7,8 @@ const PITCH_L = 105;
 const PITCH_W = 68;
 const HALF_L = PITCH_L / 2;
 const HALF_W = PITCH_W / 2;
-const LINE_W = 0.13;
-const LINE_Y = 0.032;
+const LINE_W = 0.14;
+const LINE_Y = 0.17;
 const ARC_HALF = Math.acos(5.5 / 9.15);
 
 const GOAL_W = 7.32;
@@ -16,7 +16,13 @@ const GOAL_H = 2.44;
 const GOAL_D = 2.35;
 const POST_R = 0.065;
 
-const lineMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.65 });
+const lineMat = new THREE.MeshStandardMaterial({
+  color: '#e8edf5',
+  roughness: 0.72,
+  polygonOffset: true,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -3,
+});
 const postMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28, metalness: 0.25 });
 const frameMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.4, metalness: 0.6 });
 const dugoutGlassMat = new THREE.MeshStandardMaterial({
@@ -192,7 +198,13 @@ export function FootballField({ venue }: { venue: VenueData }) {
     const tex = createRibbonTexture(venue.match.ribbonText, '#38bdf8').clone();
     tex.needsUpdate = true;
     tex.repeat.set(3, 1);
-    return new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    return new THREE.MeshBasicMaterial({
+      map: tex,
+      color: '#b8c2d0',
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
   }, [venue.match.ribbonText]);
 
   useEffect(() => {
@@ -208,22 +220,36 @@ export function FootballField({ venue }: { venue: VenueData }) {
 
   return (
     <group>
-      {/* Meydança ətrafı atletika/tartan örtüyü (dairəvi kasaya qədər) */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, 0]} receiveShadow>
-        <circleGeometry args={[venue.bowl.innerA + 4, 96]} />
+      {/* Meydança ətrafı atletika/tartan örtüyü */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.0, 0]} receiveShadow>
+        <circleGeometry args={[venue.bowl.innerA + 4, 84]} />
         <meshStandardMaterial color="#182026" roughness={0.94} metalness={0.05} />
       </mesh>
 
       {/* Ot kənar zolağı */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.06, 0]} receiveShadow>
         <planeGeometry args={[PITCH_L + 11, PITCH_W + 9]} />
-        <meshStandardMaterial color="#1a4320" roughness={0.96} />
+        <meshStandardMaterial
+          color="#1a4320"
+          roughness={0.96}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
 
       {/* Realist zolaqlı çəmən örtüyü */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.022, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.12, 0]} receiveShadow>
         <planeGeometry args={[PITCH_L, PITCH_W]} />
-        <meshStandardMaterial map={turfMap} roughnessMap={turfRough} roughness={0.92} metalness={0.02} />
+        <meshStandardMaterial
+          map={turfMap}
+          roughnessMap={turfRough}
+          roughness={0.92}
+          metalness={0.02}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
 
       {/* Ağ FIFA xətləri */}
@@ -244,7 +270,7 @@ export function FootballField({ venue }: { venue: VenueData }) {
         [-HALF_L, HALF_W],
         [HALF_L, HALF_W],
       ].map(([cx, cz], i) => (
-        <group key={i} position={[cx, 0.02, cz]}>
+        <group key={i} position={[cx, 0.12, cz]}>
           <mesh position={[0, 0.75, 0]} material={postMat}>
             <cylinderGeometry args={[0.022, 0.022, 1.5, 8]} />
           </mesh>
@@ -256,24 +282,26 @@ export function FootballField({ venue }: { venue: VenueData }) {
       ))}
 
       {/* 3D Qapılar */}
-      <Goal side={-1} netBackMat={netBackMat} netSideMat={netSideMat} />
-      <Goal side={1} netBackMat={netBackMat} netSideMat={netSideMat} />
+      <group position={[0, 0.1, 0]}>
+        <Goal side={-1} netBackMat={netBackMat} netSideMat={netSideMat} />
+        <Goal side={1} netBackMat={netBackMat} netSideMat={netSideMat} />
+      </group>
 
       {/* Ehtiyat skamyalar */}
       <TeamDugouts />
 
       {/* Rəqəmsal LED perimetr lövhələri */}
       {[
-        { pos: [0, 0.48, -(HALF_W + 6.8)] as [number, number, number], rot: 0, len: PITCH_L - 4 },
-        { pos: [0, 0.48, HALF_W + 6.8] as [number, number, number], rot: Math.PI, len: PITCH_L - 4 },
-        { pos: [HALF_L + 7.5, 0.48, 0] as [number, number, number], rot: -Math.PI / 2, len: PITCH_W - 6 },
-        { pos: [-(HALF_L + 7.5), 0.48, 0] as [number, number, number], rot: Math.PI / 2, len: PITCH_W - 6 },
+        { pos: [0, 0.52, -(HALF_W + 6.8)] as [number, number, number], rot: 0, len: PITCH_L - 4 },
+        { pos: [0, 0.52, HALF_W + 6.8] as [number, number, number], rot: Math.PI, len: PITCH_L - 4 },
+        { pos: [HALF_L + 7.5, 0.52, 0] as [number, number, number], rot: -Math.PI / 2, len: PITCH_W - 6 },
+        { pos: [-(HALF_L + 7.5), 0.52, 0] as [number, number, number], rot: Math.PI / 2, len: PITCH_W - 6 },
       ].map((b, i) => (
         <group key={i} position={b.pos} rotation-y={b.rot}>
           <mesh material={darkMetalMat} castShadow>
             <boxGeometry args={[b.len, 0.96, 0.18]} />
           </mesh>
-          <mesh position={[0, 0, 0.1]} material={adMat}>
+          <mesh position={[0, 0, 0.16]} material={adMat}>
             <planeGeometry args={[b.len, 0.86]} />
           </mesh>
         </group>

@@ -56,23 +56,22 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
       if (r < upper.rows - 1) pts.push({ d: dEnd, y: y + upper.rowHeight });
     }
 
-    // Arxa qalereya və qövsvari xarici qabıq (yerə qədər)
+    // Arxa qalereya və qövsvari xarici qabıq (alt qapaq yoxdur ki, meydança döşəməsi ilə Z-fighting olmasın)
     const upperTopY = upper.startY + (upper.rows - 1) * upper.rowHeight;
     pts.push({ d: bowl.outerD, y: upperTopY });
     pts.push({ d: bowl.outerD, y: bowl.parapetY });
     pts.push({ d: bowl.outerD + 1.2, y: bowl.parapetY });
     pts.push({ d: bowl.roofOuterD, y: bowl.parapetY * 0.62 });
-    pts.push({ d: bowl.outerD + 1.4, y: 0 });
-    pts.push({ d: -0.25, y: 0 });
+    pts.push({ d: bowl.outerD + 1.4, y: -0.35 });
 
     return buildSweptRingGeometry(bowl, pts, 84, 32);
   }, [bowl, lower, upper]);
 
-  // 2) 360° Orta Yarus LED Media Lentası (Yuxarı yarus konsolunun ön üzü)
+  // 2) 360° Orta Yarus LED Media Lentası (konsol önündən aydın aralı — Z-fighting yoxdur)
   const ribbonGeo = useMemo(() => {
-    const d = upper.startD - 0.56;
-    const h = bowl.indoor ? 0.72 : 1.05;
-    const y0 = upper.startY - 0.75;
+    const d = upper.startD - 0.72;
+    const h = bowl.indoor ? 0.68 : 1.0;
+    const y0 = upper.startY - 0.72;
     return buildSweptRingGeometry(
       bowl,
       [
@@ -84,9 +83,9 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
     );
   }, [bowl, upper]);
 
-  // 3) Orta Yarus VIP Şüşə Lojalar zolağı
+  // 3) Orta Yarus VIP Şüşə Lojalar zolağı (divardan 0.4m aralı)
   const skyboxGlassGeo = useMemo(() => {
-    const d = bowl.concourseD - 0.18;
+    const d = bowl.concourseD - 0.42;
     const lowerTopY = lower.startY + (lower.rows - 1) * lower.rowHeight;
     return buildSweptRingGeometry(
       bowl,
@@ -121,12 +120,12 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
     return buildSweptRingGeometry(bowl, pts, 84, 24);
   }, [bowl]);
 
-  // 5) Damın daxili qismində yarımşəffaf şüşə / polikarbonat halqa (gün işığı effekti)
+  // 5) Damın daxili yarımşəffaf polikarbonat halqası (roofGeo ilə kəsişmir)
   const innerGlassRoofGeo = useMemo(() => {
     const dIn = bowl.roofInnerD - (bowl.indoor ? 2.0 : 4.2);
-    const dOut = bowl.roofInnerD + 0.2;
-    const yIn = bowl.roofInnerY + 0.35;
-    const yOut = bowl.roofInnerY + 0.15;
+    const dOut = bowl.roofInnerD - 0.12;
+    const yIn = bowl.roofInnerY + 0.45;
+    const yOut = bowl.roofInnerY + 0.25;
     return buildSweptRingGeometry(
       bowl,
       [
@@ -138,11 +137,11 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
     );
   }, [bowl]);
 
-  // 6) Damın daxili kənarındakı LED Projektor İşıq Halqası (müasir stadion tərzi)
+  // 6) Damın daxili kənarındakı LED Projektor İşıq Halqası (damdan aydın aralı)
   const floodRingGeo = useMemo(() => {
-    const d = bowl.roofInnerD - 0.1;
-    const y = bowl.roofInnerY - 0.15;
-    const h = bowl.indoor ? 0.28 : 0.55;
+    const d = bowl.roofInnerD - 0.28;
+    const y = bowl.roofInnerY - 0.2;
+    const h = bowl.indoor ? 0.24 : 0.48;
     return buildSweptRingGeometry(
       bowl,
       [
@@ -198,7 +197,7 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
     () => new THREE.BoxGeometry(bowl.indoor ? 0.24 : 0.42, bowl.indoor ? 0.45 : 0.85, trussLength),
     [bowl.indoor, trussLength],
   );
-  const aisleLampGeo = useMemo(() => new THREE.BoxGeometry(0.18, 0.04, 0.08), []);
+  const aisleLampGeo = useMemo(() => new THREE.BoxGeometry(0.18, 0.06, 0.08), []);
 
   const aisleCount = bowl.wedges * (lower.rows + upper.rows);
 
@@ -243,8 +242,8 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
       for (let w = 0; w < bowl.wedges; w++) {
         const th = w * stepAngle;
         for (let r = 0; r < tier.rows; r++) {
-          const d = tier.startD + r * tier.rowDepth + 0.08;
-          const y = tier.startY + r * tier.rowHeight + 0.03;
+          const d = tier.startD + r * tier.rowDepth + 0.1;
+          const y = tier.startY + r * tier.rowHeight + 0.06;
           const [x, z] = bowlPoint(bowl, th, d);
           const [nx, nz] = bowlOutwardNormal(bowl, th, d);
           dummy.position.set(x, y, z);
@@ -296,14 +295,14 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
         <meshStandardMaterial map={concreteTex} color="#a6b0c0" roughness={0.86} metalness={0.08} />
       </mesh>
 
-      {/* 360° Orta Yarus LED Media Lentası */}
+      {/* 360° Orta Yarus LED Media Lentası (sakit parlaqlıq) */}
       <mesh geometry={ribbonGeo}>
-        <meshBasicMaterial map={ribbonTex} toneMapped={false} />
+        <meshBasicMaterial map={ribbonTex} color="#b8c0cf" polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
 
       {/* Orta Yarus VIP Şüşə Lojalar */}
       <mesh geometry={skyboxGlassGeo}>
-        <meshPhongMaterial color="#182438" emissive="#2a1d0f" emissiveIntensity={0.45} shininess={90} specular="#64748b" />
+        <meshPhongMaterial color="#162033" emissive="#22170c" emissiveIntensity={0.35} shininess={70} specular="#475569" />
       </mesh>
 
       {/* Qövsvari Konsol Dam */}
@@ -316,15 +315,15 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
         <meshBasicMaterial
           color="#94a3b8"
           transparent
-          opacity={0.18}
+          opacity={0.16}
           depthWrite={false}
           side={THREE.DoubleSide}
         />
       </mesh>
 
-      {/* Damın Daxili LED Projektor Halqası */}
+      {/* Damın Daxili LED Projektor Halqası (yumşaq isti işıq) */}
       <mesh geometry={floodRingGeo}>
-        <meshBasicMaterial color="#fff7e6" toneMapped={false} />
+        <meshBasicMaterial color="#e5dac5" />
       </mesh>
 
       {/* Qapalı arena akustik tavan günbəzi (yalnız içəridən görünür) */}
@@ -336,17 +335,17 @@ export function CircularBowl({ venue }: { venue: VenueData }) {
 
       {/* Xarici Fasad Qabırğaları */}
       <instancedMesh ref={ribMeshRef} args={[ribGeo, undefined, ribCount]}>
-        <meshPhongMaterial color="#272e3d" shininess={55} specular="#64748b" />
+        <meshPhongMaterial color="#272e3d" shininess={45} specular="#475569" />
       </instancedMesh>
 
       {/* Radial Dam Polad Fermaları */}
       <instancedMesh ref={trussMeshRef} args={[trussGeo, undefined, trussCount]}>
-        <meshPhongMaterial color="#334155" shininess={60} specular="#64748b" />
+        <meshPhongMaterial color="#334155" shininess={50} specular="#475569" />
       </instancedMesh>
 
       {/* Pilləkən Keçid Addım İşıqları */}
       <instancedMesh ref={aisleLightRef} args={[aisleLampGeo, undefined, aisleCount]}>
-        <meshBasicMaterial color="#f8d89c" toneMapped={false} />
+        <meshBasicMaterial color="#c9aa70" />
       </instancedMesh>
     </group>
   );

@@ -441,7 +441,7 @@ export function createJumbotronTexture(match: MatchMeta) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Şəhər binaları üçün gecə pəncərə fasad teksturu (aydın və ciddi)   */
+/*  Şəhər binaları üçün sabit, moire-siz gecə pəncərə fasad teksturu   */
 /* ------------------------------------------------------------------ */
 let cachedFacade: { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } | null = null;
 export function getCityFacadeTextures() {
@@ -452,21 +452,20 @@ export function getCityFacadeTextures() {
   const { canvas: cEm, ctx: eCtx } = makeCanvas(W, H);
 
   // Tünd memari şüşə-polad bina gövdəsi (sol-üst künc dam UV-si üçün tam tünd qalır)
-  ctx.fillStyle = '#141c2c';
+  ctx.fillStyle = '#111827';
   ctx.fillRect(0, 0, W, H);
   eCtx.fillStyle = '#000000';
   eCtx.fillRect(0, 0, W, H);
 
-  // Uzaqdan mipmap zamanı itməyən, kəskin ofis/yaşayış pəncərə zolaqları
-  const cols = 10;
-  const rows = 16;
+  // Daha geniş, yumşaq kənarlı pəncərə zolaqları (hərəkət zamanı titrəmə/moire yaratmır)
+  const cols = 8;
+  const rows = 12;
   const cellW = W / cols;
   const cellH = H / rows;
 
-  // Mərtəbə arası memari beton kəmərlər
-  ctx.fillStyle = '#0c121e';
+  ctx.fillStyle = '#0c1220';
   for (let r = 0; r < rows; r++) {
-    ctx.fillRect(0, r * cellH, W, 6);
+    ctx.fillRect(0, r * cellH, W, 8);
   }
 
   let s = 202605;
@@ -475,26 +474,25 @@ export function getCityFacadeTextures() {
     return (s >>> 16) / 65536;
   };
 
-  const pal = ['#ffe3a3', '#ffd27d', '#fff1d0', '#cde4ff', '#9ecaff'];
+  // Sakit, göz yormayan gecə işıq tonları
+  const pal = ['#e3c691', '#d6b882', '#e8dcc4', '#b6cde8', '#9dbad9'];
 
   for (let r = 1; r < rows; r++) {
-    // Hər 7-ci mərtəbə sakit texniki mərtəbə
-    const floorActivity = r % 7 === 0 ? 0.14 : 0.56 + rand() * 0.24;
+    const floorActivity = r % 6 === 0 ? 0.12 : 0.45 + rand() * 0.22;
     let streak = 0;
     let streakColor = pal[0];
-    let streakBright = 0.9;
+    let streakBright = 0.65;
 
     for (let c = 0; c < cols; c++) {
       // Sol-üst 2x2 xana dam UV-si (0.02, 0.98) üçün tam qaranlıq saxlanılır
       if (r <= 1 && c <= 1) continue;
 
-      const x = c * cellW + 4;
-      const y = r * cellH + 7;
-      const ww = cellW - 8;
-      const wh = cellH - 11;
+      const x = c * cellW + 7;
+      const y = r * cellH + 10;
+      const ww = cellW - 14;
+      const wh = cellH - 16;
 
-      // Qaranlıq şüşə panel əsası
-      ctx.fillStyle = '#1b263b';
+      ctx.fillStyle = '#172033';
       ctx.fillRect(x, y, ww, wh);
 
       let lit = false;
@@ -503,30 +501,67 @@ export function getCityFacadeTextures() {
         streak--;
       } else if (rand() < floorActivity) {
         lit = true;
-        streak = rand() < 0.6 ? Math.floor(1 + rand() * 3) : 0;
+        streak = rand() < 0.65 ? Math.floor(1 + rand() * 3) : 0;
         streakColor = pal[Math.floor(rand() * pal.length)];
-        streakBright = 0.68 + rand() * 0.32;
+        streakBright = 0.45 + rand() * 0.35;
       }
 
       if (lit) {
+        // Yumşaq anti-aliased işıqlanma (kəskin piksel sıçrayışı yaratmır)
+        ctx.save();
         ctx.fillStyle = streakColor;
-        ctx.globalAlpha = 0.72 + streakBright * 0.28;
-        ctx.fillRect(x + 1, y + 1, ww - 2, wh - 2);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.55 + streakBright * 0.3;
+        ctx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
+        ctx.restore();
 
+        eCtx.save();
+        eCtx.shadowColor = streakColor;
+        eCtx.shadowBlur = 5;
         eCtx.fillStyle = streakColor;
         eCtx.globalAlpha = streakBright;
-        eCtx.fillRect(x + 1, y + 1, ww - 2, wh - 2);
-        eCtx.globalAlpha = 1;
+        eCtx.fillRect(x + 2, y + 2, ww - 4, wh - 4);
+        eCtx.restore();
       }
     }
   }
 
-  cachedFacade = {
-    map: finalizeTexture(cMap, 1, 1, true),
-    emissiveMap: finalizeTexture(cEm, 1, 1, true),
-  };
+  const map = finalizeTexture(cMap, 1, 1, true);
+  const emissiveMap = finalizeTexture(cEm, 1, 1, true);
+  map.anisotropy = 8;
+  emissiveMap.anisotropy = 8;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  emissiveMap.minFilter = THREE.LinearMipmapLinearFilter;
+
+  cachedFacade = { map, emissiveMap };
   return cachedFacade;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Binalar arasında duman halqası (stadionun üzəri tam açıq qalır)    */
+/* ------------------------------------------------------------------ */
+let cachedCityMist: THREE.CanvasTexture | null = null;
+export function getCityMistTexture() {
+  if (cachedCityMist) return cachedCityMist;
+  const S = 512;
+  const { canvas, ctx } = makeCanvas(S, S);
+  const half = S / 2;
+
+  const grad = ctx.createRadialGradient(half, half, half * 0.24, half, half, half);
+  grad.addColorStop(0.0, 'rgba(11, 17, 32, 0.0)');
+  grad.addColorStop(0.14, 'rgba(11, 17, 32, 0.0)');
+  grad.addColorStop(0.32, 'rgba(12, 19, 36, 0.52)');
+  grad.addColorStop(0.62, 'rgba(10, 16, 30, 0.58)');
+  grad.addColorStop(0.86, 'rgba(8, 13, 25, 0.28)');
+  grad.addColorStop(1.0, 'rgba(7, 11, 22, 0.0)');
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedCityMist = tex;
+  return cachedCityMist;
 }
 
 /* ------------------------------------------------------------------ */

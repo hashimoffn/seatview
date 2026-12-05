@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { bowlPoint } from '../../data/stadium';
 import type { BowlSpec, VenueData } from '../../types';
-import { getCityFacadeTextures, getCityGroundTexture } from './textures';
+import { getCityFacadeTextures, getCityGroundTexture, getCityMistTexture } from './textures';
 
 const dummy = new THREE.Object3D();
 const tmpColor = new THREE.Color();
@@ -28,9 +28,9 @@ function createBuildingGeometry(uScale: number, vScale: number) {
   return geo;
 }
 
-const LOW_GEO = createBuildingGeometry(0.75, 0.55);
-const MID_GEO = createBuildingGeometry(0.9, 1.05);
-const TALL_GEO = createBuildingGeometry(1.0, 1.85);
+const LOW_GEO = createBuildingGeometry(0.65, 0.45);
+const MID_GEO = createBuildingGeometry(0.8, 0.85);
+const TALL_GEO = createBuildingGeometry(0.9, 1.45);
 const CROWN_GEO = new THREE.BoxGeometry(1, 1, 1);
 const BEACON_GEO = new THREE.BoxGeometry(1, 1, 1);
 const LAMP_GEO = new THREE.SphereGeometry(1, 6, 5);
@@ -43,7 +43,7 @@ function getBuildingMaterial() {
     map,
     emissive: new THREE.Color('#ffffff'),
     emissiveMap,
-    emissiveIntensity: 1.9,
+    emissiveIntensity: 0.72,
   });
   return cachedBuildingMat;
 }
@@ -74,11 +74,10 @@ function mulberry32(seed: number) {
 }
 
 /**
- * Stadionun kənarındakı bütün boş əraziləri dolduran sıx, nizamlı gecə şəhər məhəllələri:
- *  - Stadion ətrafında dar təmiz bulvar meydanı (r = 1.00..1.14) — stadion binalarla toqquşmur
- *  - Dərhal bulvar kənarından etibarən nizamlı şəhər kvartalları (~280–340 işıqlı bina)
- *  - Hündürlük amfiteatr qaydası: stadiona yaxın binalar damdan alçaqdır (0.28x–0.65x),
- *    uzaqlaşdıqca orta və hündür tac işıqlı göydələnlər yüksəlir — stadion heç vaxt itmir!
+ * Stadionun kənarında toqquşmayan, sabit işıqlı şəhər kvartalları:
+ *  - Hər xananın içində cəmi 1 aydın aralıqlı bina (Z-fighting və üzlərin kəsişməsi sıfırdır)
+ *  - Dam tacları binanın üstündən +0.12m aralı qoyulur (titrəmə olmur)
+ *  - Binaların arasında 3 qatlı yumşaq duman layı stadionu ön plana çıxarır
  */
 function generateCityLayout(bowl: BowlSpec, seed: number) {
   const rand = mulberry32(seed);
@@ -88,23 +87,22 @@ function generateCityLayout(bowl: BowlSpec, seed: number) {
   const unit = outerA;
 
   const buildings: BuildingItem[] = [];
-  const tints = ['#d0daeb', '#dfe6f2', '#c0cde0', '#e6e8ef', '#b8c8e0'];
-  const crownColors = ['#f6cd7b', '#8ecbff', '#f1f5f9'];
+  const tints = ['#aeb9cc', '#bac5d6', '#9faec4', '#c2cad8', '#98a8c0'];
+  const crownColors = ['#c9a86b', '#7fa9cc', '#b8c4d6'];
 
-  // Şəhər kvartal addımı (prospekt + məhəllə)
-  const cellStep = unit * 0.27;
-  const maxExtentX = outerA * 3.85;
-  const maxExtentZ = outerB * 3.95;
+  // Geniş, təmiz kvartal addımı — heç bir bina qonşusuna toxunmur
+  const cellStep = unit * 0.29;
+  const maxExtentX = outerA * 3.7;
+  const maxExtentZ = outerB * 3.8;
   const cols = Math.floor(maxExtentX / cellStep);
   const rows = Math.floor(maxExtentZ / cellStep);
 
-  // Kənar künclərdə göydələn klasterləri
   const clusterAngles = [-2.45, -0.85, 2.35, 0.35];
   const clusterBoost = (th: number) => {
     let best = 0;
     for (const ca of clusterAngles) {
       const diff = Math.atan2(Math.sin(th - ca), Math.cos(th - ca));
-      const v = Math.exp(-(diff * diff) / 0.36);
+      const v = Math.exp(-(diff * diff) / 0.38);
       if (v > best) best = v;
     }
     return best;
@@ -112,89 +110,63 @@ function generateCityLayout(bowl: BowlSpec, seed: number) {
 
   for (let ix = -cols; ix <= cols; ix++) {
     for (let iz = -rows; iz <= rows; iz++) {
-      // Hər 4-cü zolaq geniş şəhər prospekti kimi boş qalır (kvartalları səliqəli bölür)
+      // Hər 4-cü xətt prospekt kimi açıq qalır
       const isAvenueX = ix !== 0 && Math.abs(ix) % 4 === 0;
       const isAvenueZ = iz !== 0 && Math.abs(iz) % 4 === 0;
       if (isAvenueX && isAvenueZ) continue;
 
-      const cx = ix * cellStep + (isAvenueX ? Math.sign(ix) * cellStep * 0.14 : 0);
-      const cz = iz * cellStep + (isAvenueZ ? Math.sign(iz) * cellStep * 0.14 : 0);
+      const cx = ix * cellStep;
+      const cz = iz * cellStep;
 
-      // Stadion mərkəzindən elliptik məsafə (1.0 = stadionun xarici divarı)
       const ellipDist = Math.hypot(cx / outerA, cz / outerB);
-      if (ellipDist < 1.18 || ellipDist > 3.75) continue;
-
-      // Şəhər parkı / açıq həyət üçün təsadüfi az sayda boşluq (~12%)
-      if (ellipDist > 1.5 && rand() < 0.12) continue;
+      if (ellipDist < 1.2 || ellipDist > 3.6) continue;
+      if (ellipDist > 1.55 && rand() < 0.14) continue;
 
       const th = Math.atan2(cz, cx);
       const boost = clusterBoost(th);
-      // Başlanğıc kamera tərəfdə (ön plan) binaları bir qədər alçaq saxla ki stadion tam açıq görünsün
       const frontFactor = Math.max(0, Math.cos(th - 0.9));
 
-      // Kvartal daxilində 1 böyük və ya 2 qoşa bina
-      const subCount = ellipDist < 2.2 && rand() < 0.42 ? 2 : 1;
-      for (let sub = 0; sub < subCount; sub++) {
-        let bx = cx;
-        let bz = cz;
-        let w: number;
-        let d: number;
+      // Maksimum ölçü cellStep * 0.72 -> qonşu binalar arasında həmişə ən az 28% təmiz məsafə!
+      const w = cellStep * (0.48 + rand() * 0.22);
+      const d = cellStep * (0.48 + rand() * 0.22);
+      const bx = cx + (rand() - 0.5) * cellStep * 0.08;
+      const bz = cz + (rand() - 0.5) * cellStep * 0.08;
 
-        if (subCount === 2) {
-          const splitX = rand() < 0.5;
-          const off = cellStep * 0.22 * (sub === 0 ? -1 : 1);
-          bx = cx + (splitX ? off : (rand() - 0.5) * cellStep * 0.08);
-          bz = cz + (splitX ? (rand() - 0.5) * cellStep * 0.08 : off);
-          w = cellStep * (splitX ? 0.34 + rand() * 0.08 : 0.62 + rand() * 0.14);
-          d = cellStep * (splitX ? 0.62 + rand() * 0.14 : 0.34 + rand() * 0.08);
-        } else {
-          bx = cx + (rand() - 0.5) * cellStep * 0.14;
-          bz = cz + (rand() - 0.5) * cellStep * 0.14;
-          w = cellStep * (0.56 + rand() * 0.24);
-          d = cellStep * (0.56 + rand() * 0.24);
-        }
+      const padDist = Math.hypot(bx / (outerA + w * 0.7), bz / (outerB + d * 0.7));
+      if (padDist < 1.09) continue;
 
-        // Bina küncünün stadion bulvarına girmədiyini dəqiq yoxla
-        const padDist = Math.hypot(bx / (outerA + w * 0.65), bz / (outerB + d * 0.65));
-        if (padDist < 1.07) continue;
-
-        // Məsafəyə görə pilləli hündürlük (stadionun yanında alçaq -> kənarlarda hündür)
-        let hRatio: number;
-        if (ellipDist < 1.58) {
-          // Stadionun dərhal kənarı: həmişə stadion damından alçaq (0.28x - 0.62x)
-          hRatio = 0.28 + rand() * 0.34;
-        } else if (ellipDist < 2.25) {
-          // Orta şəhər kvartalları (0.52x - 1.12x)
-          hRatio = 0.52 + rand() * 0.56 + boost * 0.18;
-        } else {
-          // Xarici şəhər silueti və göydələnlər (0.85x - 2.05x)
-          hRatio = 0.8 + rand() * 0.85 + boost * 0.65;
-        }
-
-        const frontCap = 1 - frontFactor * (ellipDist < 1.8 ? 0.25 : 0.35);
-        const h = roofH * hRatio * frontCap;
-        const tier: 'low' | 'mid' | 'tall' =
-          h < roofH * 0.72 ? 'low' : h < roofH * 1.32 ? 'mid' : 'tall';
-
-        buildings.push({
-          x: bx,
-          z: bz,
-          w,
-          d,
-          h,
-          rotY: (rand() - 0.5) * 0.06,
-          tier,
-          tint: tints[Math.floor(rand() * tints.length)],
-          hasCrown: tier !== 'low' && rand() < (tier === 'tall' ? 0.72 : 0.3),
-          crownColor: crownColors[Math.floor(rand() * crownColors.length)],
-          hasBeacon: tier === 'tall' && h > roofH * 1.65,
-        });
+      let hRatio: number;
+      if (ellipDist < 1.62) {
+        hRatio = 0.26 + rand() * 0.34;
+      } else if (ellipDist < 2.25) {
+        hRatio = 0.5 + rand() * 0.52 + boost * 0.16;
+      } else {
+        hRatio = 0.76 + rand() * 0.78 + boost * 0.55;
       }
+
+      const frontCap = 1 - frontFactor * (ellipDist < 1.85 ? 0.28 : 0.36);
+      const h = roofH * hRatio * frontCap;
+      const tier: 'low' | 'mid' | 'tall' =
+        h < roofH * 0.7 ? 'low' : h < roofH * 1.28 ? 'mid' : 'tall';
+
+      buildings.push({
+        x: bx,
+        z: bz,
+        w,
+        d,
+        h,
+        rotY: 0,
+        tier,
+        tint: tints[Math.floor(rand() * tints.length)],
+        hasCrown: tier !== 'low' && rand() < (tier === 'tall' ? 0.58 : 0.24),
+        crownColor: crownColors[Math.floor(rand() * crownColors.length)],
+        hasBeacon: tier === 'tall' && h > roofH * 1.6,
+      });
     }
   }
 
-  // Stadion ətrafı dairəvi bulvar fənərləri
-  const lampCount = 56;
+  // Stadion bulvarının sakit fənərləri
+  const lampCount = 48;
   const lamps: [number, number, number][] = [];
   const plazaOffset = bowl.roofOuterD + unit * 0.08;
   const lampY = bowl.indoor ? 1.8 : 3.2;
@@ -211,11 +183,14 @@ function generateCityLayout(bowl: BowlSpec, seed: number) {
     crowns: buildings.filter((b) => b.hasCrown),
     beacons: buildings.filter((b) => b.hasBeacon),
     lamps,
-    plazaRadiusA: outerA * 1.13,
-    plazaRadiusB: outerB * 1.13,
+    plazaRadiusA: outerA * 1.14,
+    plazaRadiusB: outerB * 1.14,
+    mistRadiusA: outerA * 3.85,
+    mistRadiusB: outerB * 3.85,
+    mistHeights: [roofH * 0.14, roofH * 0.34, roofH * 0.58] as const,
     groundSize: outerA * 9.5,
-    lampScale: bowl.indoor ? 0.18 : 0.38,
-    crownHeight: bowl.indoor ? 0.36 : 0.68,
+    lampScale: bowl.indoor ? 0.15 : 0.32,
+    crownHeight: bowl.indoor ? 0.3 : 0.55,
   };
 }
 
@@ -234,9 +209,9 @@ function BuildingGroup({
     const mesh = ref.current;
     if (!mesh || !items.length) return;
     items.forEach((b, i) => {
-      dummy.position.set(b.x, 0, b.z);
+      dummy.position.set(b.x, -0.35, b.z);
       dummy.rotation.set(0, b.rotY, 0);
-      dummy.scale.set(b.w, b.h, b.d);
+      dummy.scale.set(b.w, b.h + 0.35, b.d);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       mesh.setColorAt(i, tmpColor.set(b.tint));
@@ -258,24 +233,26 @@ function BuildingGroup({
 }
 
 /**
- * Hər üç stadionun kənarındakı boş əraziləri dolduran gecə işıqlı şəhər məhəllələri.
+ * Stadionun kənarında sabit işıqlı şəhər məhəllələri + binalar arası 3 qatlı duman layı.
  */
 export function CitySkyline({ venue }: { venue: VenueData }) {
   const seed = venue.sport === 'football' ? 1101 : venue.sport === 'basketball' ? 2202 : 3303;
   const layout = useMemo(() => generateCityLayout(venue.bowl, seed), [venue.bowl, seed]);
   const buildingMat = useMemo(() => getBuildingMaterial(), []);
   const groundTex = useMemo(() => getCityGroundTexture(), []);
+  const mistTex = useMemo(() => getCityMistTexture(), []);
 
   const crownRef = useRef<THREE.InstancedMesh>(null!);
   const beaconRef = useRef<THREE.InstancedMesh>(null!);
   const lampRef = useRef<THREE.InstancedMesh>(null!);
 
   useLayoutEffect(() => {
+    // Dam tacları binanın üstündən +0.14m yüksəkdə (heç bir Z-fighting yoxdur)
     if (crownRef.current && layout.crowns.length) {
       layout.crowns.forEach((b, i) => {
-        dummy.position.set(b.x, b.h - layout.crownHeight * 0.5, b.z);
+        dummy.position.set(b.x, b.h + layout.crownHeight * 0.5 + 0.14, b.z);
         dummy.rotation.set(0, b.rotY, 0);
-        dummy.scale.set(b.w + 0.35, layout.crownHeight, b.d + 0.35);
+        dummy.scale.set(b.w * 0.88, layout.crownHeight, b.d * 0.88);
         dummy.updateMatrix();
         crownRef.current.setMatrixAt(i, dummy.matrix);
         crownRef.current.setColorAt(i, tmpColor.set(b.crownColor));
@@ -285,9 +262,9 @@ export function CitySkyline({ venue }: { venue: VenueData }) {
     }
 
     if (beaconRef.current && layout.beacons.length) {
-      const s = layout.lampScale * 1.15;
+      const s = layout.lampScale * 1.1;
       layout.beacons.forEach((b, i) => {
-        dummy.position.set(b.x, b.h + s * 1.3, b.z);
+        dummy.position.set(b.x, b.h + layout.crownHeight + s * 1.6 + 0.2, b.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(s, s, s);
         dummy.updateMatrix();
@@ -311,40 +288,40 @@ export function CitySkyline({ venue }: { venue: VenueData }) {
 
   return (
     <group>
-      {/* Gecə şəhər küçələri və məhəllə döşəməsi */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.03, 0]} raycast={noRaycast}>
+      {/* Tək şəhər döşəməsi (y = -0.35 — stadion döşəməsindən tam ayrı) */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.35, 0]} raycast={noRaycast}>
         <planeGeometry args={[layout.groundSize, layout.groundSize]} />
         <meshLambertMaterial map={groundTex} />
       </mesh>
 
-      {/* Stadion ətrafı memari meydan */}
+      {/* Stadion ətrafı memari meydan (y = -0.20) */}
       <mesh
         rotation-x={-Math.PI / 2}
-        position={[0, -0.015, 0]}
+        position={[0, -0.2, 0]}
         scale={[layout.plazaRadiusA, layout.plazaRadiusB, 1]}
         raycast={noRaycast}
       >
         <circleGeometry args={[1, 72]} />
-        <meshLambertMaterial color="#131926" />
+        <meshLambertMaterial color="#121826" />
       </mesh>
 
-      {/* İşıqlı dairəvi bulvar xətti */}
+      {/* Sakit qızılı bulvar xətti (y = -0.10) */}
       <mesh
         rotation-x={-Math.PI / 2}
-        position={[0, -0.004, 0]}
+        position={[0, -0.1, 0]}
         scale={[layout.plazaRadiusA * 0.96, layout.plazaRadiusB * 0.96, 1]}
         raycast={noRaycast}
       >
         <ringGeometry args={[0.988, 1.0, 84]} />
-        <meshBasicMaterial color="#e0b254" transparent opacity={0.5} />
+        <meshBasicMaterial color="#c9a45c" transparent opacity={0.38} depthWrite={false} />
       </mesh>
 
-      {/* 3 hündürlük qrupu üzrə sıx işıqlı şəhər binaları */}
+      {/* 3 hündürlük qrupu üzrə toqquşmayan, sabit işıqlı şəhər binaları */}
       <BuildingGroup items={layout.low} geometry={LOW_GEO} material={buildingMat} />
       <BuildingGroup items={layout.mid} geometry={MID_GEO} material={buildingMat} />
       <BuildingGroup items={layout.tall} geometry={TALL_GEO} material={buildingMat} />
 
-      {/* Hündür binaların üst memari işıq tacları */}
+      {/* Hündür binaların sakit memari işıq tacları */}
       {layout.crowns.length > 0 && (
         <instancedMesh
           ref={crownRef}
@@ -352,11 +329,11 @@ export function CitySkyline({ venue }: { venue: VenueData }) {
           raycast={noRaycast}
           frustumCulled={false}
         >
-          <meshBasicMaterial toneMapped={false} />
+          <meshBasicMaterial />
         </instancedMesh>
       )}
 
-      {/* Ən hündür qüllələrdə qırmızı aviasiya işıqları */}
+      {/* Ən hündür qüllələrdə kiçik qırmızı aviasiya işıqları */}
       {layout.beacons.length > 0 && (
         <instancedMesh
           ref={beaconRef}
@@ -364,19 +341,40 @@ export function CitySkyline({ venue }: { venue: VenueData }) {
           raycast={noRaycast}
           frustumCulled={false}
         >
-          <meshBasicMaterial color="#ef4444" toneMapped={false} />
+          <meshBasicMaterial color="#dc2626" />
         </instancedMesh>
       )}
 
-      {/* Stadion bulvarının isti işıq fənərləri */}
+      {/* Stadion bulvarının yumşaq fənərləri */}
       <instancedMesh
         ref={lampRef}
         args={[LAMP_GEO, undefined, layout.lamps.length]}
         raycast={noRaycast}
         frustumCulled={false}
       >
-        <meshBasicMaterial color="#ffe2a8" toneMapped={false} />
+        <meshBasicMaterial color="#d9bc86" />
       </instancedMesh>
+
+      {/* Binaların arasında üzən 3 qatlı duman layı (stadionun üzəri tam açıq və təmiz qalır) */}
+      {layout.mistHeights.map((my, idx) => (
+        <mesh
+          key={idx}
+          rotation-x={-Math.PI / 2}
+          position={[0, my, 0]}
+          scale={[layout.mistRadiusA * 2, layout.mistRadiusB * 2, 1]}
+          raycast={noRaycast}
+          renderOrder={1}
+        >
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial
+            map={mistTex}
+            transparent
+            opacity={idx === 0 ? 0.85 : idx === 1 ? 0.62 : 0.42}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
     </group>
   );
 }

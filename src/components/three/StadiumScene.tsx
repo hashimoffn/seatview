@@ -39,13 +39,13 @@ export function StadiumScene() {
     <Canvas
       shadows="percentage"
       dpr={[1, 1.25]}
-      camera={{ position: [175, 138, 225], fov: 46, near: 0.15, far: 1400 }}
+      camera={{ position: [175, 138, 225], fov: 46, near: 0.6, far: 1100 }}
       gl={{
         antialias: true,
         stencil: false,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.06,
+        toneMappingExposure: 0.86,
       }}
       className="!absolute inset-0"
     >

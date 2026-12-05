@@ -51,7 +51,17 @@ export function VolleyballCourt({ venue }: { venue: VenueData }) {
     return tex;
   }, [venue.match.ribbonText]);
 
-  const adMat = useMemo(() => new THREE.MeshBasicMaterial({ map: ringTex, toneMapped: false }), [ringTex]);
+  const adMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: ringTex,
+        color: '#bec6d4',
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    [ringTex],
+  );
 
   useEffect(() => {
     return () => {
@@ -70,15 +80,23 @@ export function VolleyballCourt({ venue }: { venue: VenueData }) {
   return (
     <group>
       {/* Dairəvi kasa içi tünd arena döşəməsi */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, 0]} receiveShadow>
-        <circleGeometry args={[venue.bowl.innerA + 2, 80]} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.0, 0]} receiveShadow>
+        <circleGeometry args={[venue.bowl.innerA + 2, 72]} />
         <meshStandardMaterial color="#0c111d" roughness={0.78} metalness={0.1} />
       </mesh>
 
       {/* FIVB Taraflex iki-tonlu örtük (26m x 16.25m, oyun sahəsi 18m x 9m) */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.022, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.08, 0]} receiveShadow>
         <planeGeometry args={[26, 16.25]} />
-        <meshStandardMaterial map={courtMap} roughnessMap={courtRough} roughness={0.78} metalness={0.04} />
+        <meshStandardMaterial
+          map={courtMap}
+          roughnessMap={courtRough}
+          roughness={0.78}
+          metalness={0.04}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
 
       {/* Voleybol toru dirəkləri (z = ±5.25m) */}
@@ -130,11 +148,11 @@ export function VolleyballCourt({ venue }: { venue: VenueData }) {
           <boxGeometry args={[5.4, 0.42, 0.6]} />
         </mesh>
       ))}
-      <group position={[0, 0.38, 8.6]} rotation-y={Math.PI}>
+      <group position={[0, 0.44, 8.6]} rotation-y={Math.PI}>
         <mesh material={steelMat}>
           <boxGeometry args={[18, 0.76, 0.15]} />
         </mesh>
-        <mesh position={[0, 0, 0.09]} material={adMat}>
+        <mesh position={[0, 0, 0.14]} material={adMat}>
           <planeGeometry args={[17.8, 0.68]} />
         </mesh>
       </group>
@@ -145,8 +163,8 @@ export function VolleyballCourt({ venue }: { venue: VenueData }) {
           <torusGeometry args={[4.4, 0.16, 12, 48]} />
         </mesh>
         <mesh>
-          <cylinderGeometry args={[4.45, 4.45, 0.85, 48, 1, true]} />
-          <meshBasicMaterial map={ringTex} side={THREE.DoubleSide} toneMapped={false} />
+          <cylinderGeometry args={[4.5, 4.5, 0.85, 48, 1, true]} />
+          <meshBasicMaterial map={ringTex} color="#c2c8d4" side={THREE.DoubleSide} />
         </mesh>
         {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((ang, i) => (
           <mesh key={i} position={[Math.cos(ang) * 4.2, 2.8, Math.sin(ang) * 4.2]} material={steelMat}>

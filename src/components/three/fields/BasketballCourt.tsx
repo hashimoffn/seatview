@@ -109,7 +109,7 @@ function CenterJumbotron({ venue }: { venue: VenueData }) {
   const y = 13.4;
   const screenW = 5.4;
   const screenH = 2.9;
-  const half = screenW / 2 + 0.08;
+  const half = screenW / 2 + 0.14;
 
   return (
     <group position={[0, y, 0]}>
@@ -139,14 +139,14 @@ function CenterJumbotron({ venue }: { venue: VenueData }) {
       ].map((s, i) => (
         <mesh key={i} position={s.pos} rotation-y={s.rot}>
           <planeGeometry args={[screenW - 0.16, screenH - 0.16]} />
-          <meshBasicMaterial map={screenTex} toneMapped={false} />
+          <meshBasicMaterial map={screenTex} color="#cfd6e2" />
         </mesh>
       ))}
 
       {/* Alt və üst dairəvi LED halqası */}
       <mesh position={[0, -(screenH / 2 + 0.45), 0]}>
         <cylinderGeometry args={[3.15, 3.05, 0.45, 32, 1, true]} />
-        <meshBasicMaterial map={tickerTex} side={THREE.DoubleSide} toneMapped={false} />
+        <meshBasicMaterial map={tickerTex} color="#c5ccd8" side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
@@ -173,7 +173,13 @@ export function BasketballCourt({ venue }: { venue: VenueData }) {
     const tex = createRibbonTexture(venue.match.ribbonText, '#d4a13e').clone();
     tex.needsUpdate = true;
     tex.repeat.set(2, 1);
-    return new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    return new THREE.MeshBasicMaterial({
+      map: tex,
+      color: '#bec6d4',
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
   }, [venue.match.ribbonText]);
 
   useEffect(() => {
@@ -188,27 +194,37 @@ export function BasketballCourt({ venue }: { venue: VenueData }) {
   return (
     <group>
       {/* Dairəvi kasa içi tünd arena döşəməsi */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, 0]} receiveShadow>
-        <circleGeometry args={[venue.bowl.innerA + 2, 80]} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.0, 0]} receiveShadow>
+        <circleGeometry args={[venue.bowl.innerA + 2, 72]} />
         <meshStandardMaterial color="#0c111d" roughness={0.75} metalness={0.12} />
       </mesh>
 
       {/* Laklı ağcaqayın parket + FIBA xətləri (34m x 21.25m) */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.022, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.08, 0]} receiveShadow>
         <planeGeometry args={[34, 21.25]} />
-        <meshStandardMaterial map={courtMap} roughnessMap={courtRough} roughness={0.65} metalness={0.08} />
+        <meshStandardMaterial
+          map={courtMap}
+          roughnessMap={courtRough}
+          roughness={0.65}
+          metalness={0.08}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
 
       {/* 3D Səbətlər */}
-      <BasketballHoop side={-1} netMat={netMat} />
-      <BasketballHoop side={1} netMat={netMat} />
+      <group position={[0, 0.08, 0]}>
+        <BasketballHoop side={-1} netMat={netMat} />
+        <BasketballHoop side={1} netMat={netMat} />
+      </group>
 
       {/* Hakim masası və komanda skamyaları */}
-      <group position={[0, 0, -9.8]}>
+      <group position={[0, 0.08, -9.8]}>
         <mesh position={[0, 0.42, 0]} material={padMat} castShadow>
           <boxGeometry args={[7.2, 0.84, 0.9]} />
         </mesh>
-        <mesh position={[0, 0.42, 0.47]} material={adMat}>
+        <mesh position={[0, 0.42, 0.51]} material={adMat}>
           <planeGeometry args={[7.0, 0.72]} />
         </mesh>
         {[-8.2, 8.2].map((bx) => (
@@ -219,11 +235,11 @@ export function BasketballCourt({ venue }: { venue: VenueData }) {
       </group>
 
       {/* Qarşı kənar LED reklam lövhəsi */}
-      <group position={[0, 0.4, 9.9]} rotation-y={Math.PI}>
+      <group position={[0, 0.48, 9.9]} rotation-y={Math.PI}>
         <mesh material={padMat}>
           <boxGeometry args={[24, 0.8, 0.16]} />
         </mesh>
-        <mesh position={[0, 0, 0.09]} material={adMat}>
+        <mesh position={[0, 0, 0.14]} material={adMat}>
           <planeGeometry args={[23.8, 0.72]} />
         </mesh>
       </group>
