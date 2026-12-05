@@ -14,7 +14,13 @@ Dairəvi/oval iki-yaruslu 3D stadionlarda bilet seçimi və oturacaqdan real bax
 - **Minimalist SeatView UI**: Başlanğıc ekranında artıq təlimat və rəng cədvəli olmadan tam təmiz baxış, sürüşən səbət paneli və QR kodlu elektron bilet modalı.
 
 ## İşə salmaq
+
+### 1. Birbaşa `index.html` ilə (server olmadan)
+Kök qovluqdakı `index.html` faylı bütün JS və CSS kodlarını daxilində saxlayır — sadəcə brauzerdə açın (və ya GitHub Pages aktiv edin).
+
+### 2. İnkişaf rejimi (Development)
 ```bash
 npm install
-npm run dev
+npm run dev      # dev.html üzərindən canlı rejim
+npm run build    # yenilənmiş tək-fayl index.html yaradır
 ```
